@@ -3,14 +3,14 @@ import subprocess
 from datetime import datetime
 import ollama
 
-MODELLO = "llama3.2:3b"
+MODELLO = "llama3.2:1b"
 CARTELLA_BASE = os.path.dirname(os.path.abspath(__file__))
 FILE_APPUNTI = os.path.join(CARTELLA_BASE, "appunti.txt")
 
 def carica_appunti():
     if os.path.exists(FILE_APPUNTI):
         with open(FILE_APPUNTI, "r", encoding="utf-8") as f:
-            return f.read().strip()
+            return f.read().strip()[:1500]
     return ""
 
 def salva_chat(cronologia):
@@ -26,44 +26,39 @@ def salva_chat(cronologia):
 def esegui_comando_pc(testo):
     t = testo.lower().strip()
     if t == "/ora":
-        adesso = datetime.now().strftime("%d/%m/%Y - %H:%M:%S")
-        print(f"\n[SISTEMA] Data e ora attuali: {adesso}\n")
+        print(f"\n[SISTEMA] {datetime.now().strftime('%d/%m/%Y - %H:%M:%S')}\n")
         return True
     elif t == "/blocco note":
         subprocess.Popen(["notepad.exe"])
-        print("\n[SISTEMA] Ho aperto il Blocco Note.\n")
+        print("\n[SISTEMA] Blocco Note aperto.\n")
         return True
     elif t == "/calcolatrice":
         subprocess.Popen(["calc.exe"])
-        print("\n[SISTEMA] Ho aperto la Calcolatrice.\n")
+        print("\n[SISTEMA] Calcolatrice aperta.\n")
         return True
     elif t == "/appunti":
         if not os.path.exists(FILE_APPUNTI):
             with open(FILE_APPUNTI, "w", encoding="utf-8") as f:
                 f.write("Scrivi qui i tuoi appunti...\n")
         subprocess.Popen(["notepad.exe", FILE_APPUNTI])
-        print("\n[SISTEMA] Ho aperto appunti.txt nel Blocco Note. Salva e usa /ricarica.\n")
+        print("\n[SISTEMA] Aperto appunti.txt. Salva e usa /ricarica.\n")
         return True
     return False
 
 def crea_sistema():
     testo_appunti = carica_appunti()
     istruzioni = (
-        "Sei JARVIS, l'assistente IA personale creato da uno studente del primo anno "
-        "appassionato di informatica e motori. Rispondi in italiano in modo chiaro, "
-        "diretto e pratico."
+        "Sei JARVIS, assistente IA veloce e diretto creato da uno studente "
+        "appassionato di informatica e motori. Rispondi in italiano in modo sintetico."
     )
     if testo_appunti:
-        istruzioni += (
-            "\n\nHai accesso agli appunti dello studente qui sotto:\n"
-            f"--- INIZIO APPUNTI ---\n{testo_appunti}\n--- FINE APPUNTI ---"
-        )
+        istruzioni += f"\n\nAppunti dello studente:\n{testo_appunti}"
     return {"role": "system", "content": istruzioni}
 
 cronologia = [crea_sistema()]
 
-print("=== JARVIS v2.0 (8GB + Azioni PC + Salvataggio) ===")
-print("Comandi rapidi: /ora | /blocco note | /calcolatrice | /appunti | /ricarica | /salva | esci\n")
+print("=== JARVIS TURBO (8GB RAM) attivo! ===")
+print("Comandi: /ora | /blocco note | /calcolatrice | /appunti | /ricarica | /salva | esci\n")
 
 while True:
     domanda = input("Tu: ")
@@ -73,26 +68,27 @@ while True:
         print("IA: Alla prossima!")
         break
     elif cmd == "/salva":
-        file_salvato = salva_chat(cronologia)
-        print(f"\n[SISTEMA] Conversazione salvata in: {file_salvato}\n")
+        print(f"\n[SISTEMA] Salvato in: {salva_chat(cronologia)}\n")
         continue
     elif cmd == "/ricarica":
-        cronologia[0] = crea_sistema()
-        print("\n[SISTEMA] Appunti ricaricati nella memoria di JARVIS!\n")
+        cronologia = [crea_sistema()]
+        print("\n[SISTEMA] Memoria azzerata e appunti ricaricati!\n")
         continue
     elif esegui_comando_pc(domanda):
         continue
 
     cronologia.append({"role": "user", "content": domanda})
-    print("\nIA: ", end="", flush=True)
+    # Mantiene solo le istruzioni + gli ultimi 6 messaggi per restare velocissimo
+    contesto_veloce = [cronologia[0]] + cronologia[-6:]
 
+    print("\nIA: ", end="", flush=True)
     risposta_completa = ""
     flusso = ollama.chat(
         model=MODELLO,
-        messages=cronologia,
+        messages=contesto_veloce,
         stream=True,
         keep_alive=-1,
-        options={"num_predict": 500}
+        options={"num_ctx": 1024, "num_predict": 300}
     )
     for pezzo in flusso:
         testo = pezzo["message"]["content"]
@@ -101,5 +97,3 @@ while True:
 
     print("\n")
     cronologia.append({"role": "assistant", "content": risposta_completa})
-
-
