@@ -3,7 +3,7 @@ import subprocess
 from datetime import datetime
 import ollama
 
-MODELLO = "llama3.2:1b"
+MODELLO = "llama3.2:3b"
 CARTELLA_BASE = os.path.dirname(os.path.abspath(__file__))
 FILE_APPUNTI = os.path.join(CARTELLA_BASE, "appunti.txt")
 
@@ -101,4 +101,5 @@ while True:
 
     print("\n")
     cronologia.append({"role": "assistant", "content": risposta_completa})
+
 
